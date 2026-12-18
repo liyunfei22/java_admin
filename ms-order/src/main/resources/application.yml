@@ -1,0 +1,86 @@
+spring:
+  application:
+    name: ms-order
+
+server:
+  port: 8083
+
+# ---------- Nacos ----------
+spring.cloud.nacos:
+  discovery:
+    server-addr: localhost:8848
+  config:
+    server-addr: localhost:8848
+spring.config.import:
+  - nacos:common.yaml
+  - nacos:ms-order.yaml
+
+# ---------- 数据源（order_db） ----------
+spring.datasource:
+  driver-class-name: com.mysql.cj.jdbc.Driver
+  url: jdbc:mysql://localhost:3307/order_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+  username: root
+  password: root123456
+  hikari:
+    pool-name: HikariPool-ms-order
+    maximum-pool-size: 15
+    minimum-idle: 3
+
+spring.flyway:
+  enabled: true
+  locations: classpath:db/migration
+  encoding: UTF-8
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# ---------- Seata（TM：@GlobalTransactional 发起全局事务） ----------
+seata:
+  enabled: true
+  application-id: ms-order
+  tx-service-group: default_tx_group
+  # TC 直连模式：seata-server 容器注册的是 172.x 内网 IP（宿主机不可达），
+  # Nacos 发现拿到的实例连不上 → 改用固定地址（宿主 8091 端口映射可达）。
+  # 生产单机/多实例可用 file 列表，集群建议 nginx/LB 或修 Nacos 注册 IP
+  registry:
+    type: file
+  service:
+    vgroup-mapping:
+      default_tx_group: default
+    # 注意键名：seata 按点分键 service.grouplist.default 读取（default-grouplist 不生效，实测踩坑）
+    grouplist:
+      default: 127.0.0.1:8091
+
+# ---------- RocketMQ（事务消息发送方） ----------
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: order-producer
+    send-message-timeout: 5000
+
+# ---------- Sentinel（服务侧限流） ----------
+spring.cloud.sentinel:
+  transport:
+    dashboard: localhost:8858   # M5 起挂控制台；无控制台不影响限流规则生效
+  eager: true
+
+# ---------- 链路追踪 ----------
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: http://localhost:9411/api/v2/spans
+
+logging:
+  level:
+    com.javaadmin: info

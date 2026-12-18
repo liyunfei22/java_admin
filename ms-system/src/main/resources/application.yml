@@ -1,0 +1,67 @@
+spring:
+  application:
+    name: ms-system
+
+server:
+  port: 8082
+
+# ---------- Nacos（M3：注册中心 + 配置中心） ----------
+# 本地开发连 docker compose 里的 nacos（localhost:8848）；容器化部署时改为服务名
+spring.cloud.nacos:
+  discovery:
+    server-addr: localhost:8848
+  config:
+    server-addr: localhost:8848
+    # 配置优先级：后 import 的覆盖前面 —— 本服务配置 > 公共配置 > 本地 application.yml
+    # 数据源/Redis 等环境相关配置集中在 Nacos（common.yaml / ms-system.yaml），改配置即可不重启热更新
+spring.config.import:
+  - nacos:common.yaml
+  - nacos:ms-system.yaml
+
+# ---------- 数据源（宿主端口 3307 已被 java-pro 占用 → compose 错开；见 docker-compose.yml 注释） ----------
+spring.datasource:
+  driver-class-name: com.mysql.cj.jdbc.Driver
+  url: jdbc:mysql://localhost:3307/sys_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+  username: root
+  password: root123456
+  hikari:
+    pool-name: HikariPool-ms-system
+    maximum-pool-size: 10
+    minimum-idle: 2
+
+# Redis 连接已上收 Nacos common.yaml（共享配置，多服务一份）
+
+# ---------- Flyway 库结构迁移 ----------
+spring.flyway:
+  enabled: true
+  locations: classpath:db/migration
+  encoding: UTF-8
+  validate-on-migrate: true
+
+# ---------- MyBatis-Plus ----------
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# ---------- OpenAPI 文档（springdoc） ----------
+springdoc:
+  api-docs:
+    enabled: true
+  packages-to-scan: com.javaadmin.system.controller
+
+# system 不再签发/验签 token（认证职责已归 auth，验签归网关），禁用 JWT 组件
+javaadmin:
+  jwt:
+    enabled: false
+
+logging:
+  level:
+    com.javaadmin: info

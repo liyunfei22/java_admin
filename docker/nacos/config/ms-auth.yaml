@@ -1,0 +1,4 @@
+# ms-auth 专属配置（Nacos）
+javaadmin:
+  demo:
+    node: ms-auth

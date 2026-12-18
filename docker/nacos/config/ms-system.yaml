@@ -1,0 +1,10 @@
+# ms-system 专属配置（Nacos）
+# 说明：数据源/Flyway 等「启动期决定、不热更新」的配置暂留本地 application.yml，
+# M5 容器化时并入本文件，由部署脚本按环境生成。
+spring:
+  flyway:
+    enabled: true
+
+javaadmin:
+  demo:
+    node: ms-system

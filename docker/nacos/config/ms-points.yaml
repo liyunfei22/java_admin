@@ -1,0 +1,4 @@
+# ms-points 专属配置（Nacos）
+javaadmin:
+  demo:
+    node: ms-points

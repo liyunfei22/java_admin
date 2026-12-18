@@ -1,0 +1,74 @@
+spring:
+  application:
+    name: ms-points
+
+server:
+  port: 8085
+
+# ---------- Nacos ----------
+spring.cloud.nacos:
+  discovery:
+    server-addr: localhost:8848
+  config:
+    server-addr: localhost:8848
+spring.config.import:
+  - nacos:common.yaml
+  - nacos:ms-points.yaml
+
+# ---------- 数据源（points_db） ----------
+spring.datasource:
+  driver-class-name: com.mysql.cj.jdbc.Driver
+  url: jdbc:mysql://localhost:3307/points_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+  username: root
+  password: root123456
+  hikari:
+    pool-name: HikariPool-ms-points
+    maximum-pool-size: 10
+    minimum-idle: 2
+
+spring.flyway:
+  enabled: true
+  locations: classpath:db/migration
+  encoding: UTF-8
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# ---------- RocketMQ（消费端） ----------
+rocketmq:
+  name-server: 127.0.0.1:9876
+  consumer:
+    group: points-consumer
+
+# ---------- Feign（回查订单详情） ----------
+feign:
+  sentinel:
+    enabled: true
+  client:
+    config:
+      default:
+        connect-timeout: 3000
+        read-timeout: 5000
+
+# ---------- 链路追踪 ----------
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: http://localhost:9411/api/v2/spans
+
+logging:
+  level:
+    com.javaadmin: info
+    org.springframework.transaction: debug
+    org.springframework.jdbc.datasource.DataSourceTransactionManager: debug

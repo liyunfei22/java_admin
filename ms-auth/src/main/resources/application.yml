@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: ms-auth
+
+server:
+  port: 8081
+
+# ---------- Nacos：注册 + 配置（common.yaml 管 Redis/JWT 等共享项） ----------
+spring.cloud.nacos:
+  discovery:
+    server-addr: localhost:8848
+  config:
+    server-addr: localhost:8848
+spring.config.import:
+  - nacos:common.yaml
+  - nacos:ms-auth.yaml
+
+# ---------- Feign（调用 ms-system /rpc/user） ----------
+# Sentinel 接管 Feign：feign.sentinel.enabled=true 后 @FeignClient 的 fallbackFactory 生效（熔断降级）
+feign:
+  sentinel:
+    enabled: true
+  client:
+    config:
+      default:
+        connect-timeout: 3000
+        read-timeout: 5000
+
+# ---------- JWT（auth 持完整密钥对签发；位于共享 keyDir ~/.javaadmin/jwt） ----------
+javaadmin:
+  jwt:
+    enabled: true
+    access-expire: 1800000          # access 30 分钟
+    refresh-expire: 604800000       # refresh 7 天
+
+logging:
+  level:
+    com.javaadmin: info

@@ -1,0 +1,4 @@
+# ms-product 专属配置（Nacos）
+javaadmin:
+  demo:
+    node: ms-product

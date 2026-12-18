@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.javaadmin</groupId>
+        <artifactId>java-admin</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>ms-common</artifactId>
+    <packaging>pom</packaging>
+    <name>ms-common</name>
+    <description>公共组件聚合（纯 jar，无启动类）</description>
+
+    <modules>
+        <module>ms-common-core</module>
+        <module>ms-common-redis</module>
+        <module>ms-common-security</module>
+        <module>ms-common-mybatis</module>
+        <module>ms-common-web</module>
+    </modules>
+</project>

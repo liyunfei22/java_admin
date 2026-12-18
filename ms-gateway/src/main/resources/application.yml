@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: ms-gateway
+
+server:
+  port: 8089
+
+# ---------- Nacos：注册 + 配置 ----------
+spring.cloud.nacos:
+  discovery:
+    server-addr: localhost:8848
+    # 网关只做转发不参与业务注册列表（可选，保留默认注册便于控制台观察）
+  config:
+    server-addr: localhost:8848
+spring.config.import:
+  - nacos:common.yaml
+
+# ---------- Gateway 路由：路径前缀 → 服务（lb:// 经 Nacos 服务发现） ----------
+spring.cloud.gateway:
+  routes:
+    - id: ms-auth
+      uri: lb://ms-auth
+      predicates:
+        - Path=/auth/**
+    - id: ms-system
+      uri: lb://ms-system
+      predicates:
+        - Path=/system/**
+    - id: ms-order
+      uri: lb://ms-order
+      predicates:
+        - Path=/order/**
+    - id: ms-product
+      uri: lb://ms-product
+      predicates:
+        - Path=/product/**
+    - id: ms-points
+      uri: lb://ms-points
+      predicates:
+        - Path=/points/**
+  # M4 起可加 Sentinel 网关流控；CORS 由前端 dev 代理规避，生产反代配置
+
+# ---------- JWT：verify-only 模式（只读公钥验签，私钥永不出 auth） ----------
+javaadmin:
+  jwt:
+    enabled: true
+    verify-only: true
+
+# Redis 会话校验在 GatewayAuthFilter 使用（连接配置来自 Nacos common.yaml）
+
+logging:
+  level:
+    com.javaadmin: info

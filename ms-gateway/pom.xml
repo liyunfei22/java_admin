@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.javaadmin</groupId>
+        <artifactId>java-admin</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>ms-gateway</artifactId>
+    <name>ms-gateway</name>
+    <description>统一入口（M3）：路由转发、JWT 验签、Redis 会话校验、身份头注入/剥离、CORS、白名单</description>
+
+    <dependencies>
+        <!-- ⚠️ gateway 是 WebFlux 栈：不依赖 ms-common-web/security（servlet 拦截链不适用）；
+             需要的是 JwtTokenProvider（纯 Java 验签）+ Redis -->
+        <dependency>
+            <groupId>com.javaadmin</groupId>
+            <artifactId>ms-common-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.javaadmin</groupId>
+            <artifactId>ms-common-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.javaadmin</groupId>
+            <artifactId>ms-common-security</artifactId>
+        </dependency>
+        <!-- Reactive 安全链（common-security 已 optional 化；servlet 版 starter 不会进入 WebFlux 环境） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-gateway</artifactId>
+        </dependency>
+        <!-- ⚠️ lb:// 转发必需：gateway starter 不再传递依赖 loadbalancer，
+             缺它会静默启用 NoLoadBalancerClientFilter（按字面量 lb://xxx 解析主机 → 一律 503） -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-loadbalancer</artifactId>
+        </dependency>
+        <!-- Nacos 注册与配置 -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
+        </dependency>
+        <!-- 链路追踪（micrometer 自动配置依赖 actuator） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

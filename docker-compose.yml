@@ -1,0 +1,215 @@
+# ============================================================
+# java-admin 基础设施编排（M0 基础设施 + M4 追加 Seata/RocketMQ）
+# 用法：./up.sh  或  docker compose up -d
+# 编排文件版本：compose v2（无需 version 字段）
+# ============================================================
+name: java-admin
+
+networks:
+  infra:             # 基础设施内网（业务服务 M5 接入同一网络）
+    driver: bridge
+
+volumes:
+  mysql-data:
+  redis-data:
+  seata-store:
+  # minio-data:
+
+services:
+  # ---------------- MySQL 8.4 ----------------
+  mysql:
+    image: mysql:8.4.11
+    container_name: java-admin-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+    # ⚠️ 宿主端口错开（2026-10-12 实测）：本机 3306 被另一项目 java-pro 占用，改用 3307
+    # 业务服务连接串统一用 3307（M3 起由 Nacos common.yaml 集中配置，只改一处）
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro   # 首次初始化建库脚本
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot123456"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [infra]
+
+  # ---------------- Redis 7.4 ----------------
+  redis:
+    image: redis:7.4.11
+    container_name: java-admin-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    # ⚠️ 宿主端口错开：本机 6379 被另一项目 java-pro 占用，改用 6380
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [infra]
+
+  # ---------------- Nacos 2.5.4（注册+配置中心） ----------------
+  # 教学用单机模式（内嵌 derby，不配外置库）；生产请用集群+外部存储
+  nacos:
+    image: nacos/nacos-server:v2.5.4
+    container_name: java-admin-nacos
+    restart: unless-stopped
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"          # 教学环境关闭认证；生产必须开启
+      TZ: Asia/Shanghai
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+      JVM_XMN: 128m
+    ports:
+      - "8848:8848"    # HTTP
+      - "9848:9848"    # gRPC（客户端长连接，漏映射会导致"注册成功但发现失败"）
+      - "9849:9849"    # gRPC 服务端（集群通信预留）
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8848/nacos/v1/console/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [infra]
+
+  # ---------------- Zipkin 3.6（链路追踪，M4 接入） ----------------
+  zipkin:
+    image: openzipkin/zipkin:3.6.1
+    container_name: java-admin-zipkin
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: -Xms256m -Xmx512m
+      TZ: Asia/Shanghai
+    ports:
+      - "9411:9411"
+    healthcheck:
+      # 镜像内无 curl，用自带 wget
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:9411/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+    networks: [infra]
+
+  # ---------------- Seata Server 2.0.0（AT 模式事务协调器 TC，M4） ----------------
+  # 注册到 Nacos（供 order/product 客户端发现 TC）；全局事务记录用 file 存储（教学级）
+  seata-server:
+    image: seataio/seata-server:2.0.0
+    container_name: java-admin-seata
+    restart: unless-stopped
+    environment:
+      SEATA_IP: 127.0.0.1
+      SEATA_PORT: 8091
+      TZ: Asia/Shanghai
+    ports:
+      - "8091:8091"     # TC 服务端口
+      - "7091:7091"     # 控制台
+    volumes:
+      # ⚠️ 2.0 镜像优先读 application.yml（默认 registry.type=file 不注册）——必须覆盖它；
+      #    registry.conf 仅在新版配置未启用时的 fallback（本轮实测踩坑）
+      - ./docker/seata/application.yml:/seata-server/resources/application.yml:ro
+      - ./docker/seata/registry.conf:/seata-server/resources/registry.conf:ro
+      - ./docker/seata/file.conf:/seata-server/resources/file.conf:ro
+      - seata-store:/seata-server/file_store
+    healthcheck:
+      # 镜像基于 alpine（无 nc/curl）：进程存在即健康
+      test: ["CMD-SHELL", "ps -ef | grep -q seata-server"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    networks: [infra]
+
+  # ---------------- RocketMQ 5.5.0（namesrv + broker，remoting 协议直连，M4） ----------------
+  # 客户端 rocketmq-spring-boot-starter 2.3.x 走 remoting（9876/10911），无需 proxy
+  # ⚠️ command 必须用官方 entrypoint 关键词（nameserver/broker）：
+  #    shell 脚本含 bash 特性，`sh mqbroker` 会 Bad substitution 崩溃（实测踩坑）
+  rmq-namesrv:
+    image: apache/rocketmq:5.5.0
+    container_name: java-admin-rmq-namesrv
+    restart: unless-stopped
+    command: nameserver
+    environment:
+      JAVA_OPT_EXT: -Xms256m -Xmx512m
+      TZ: Asia/Shanghai
+    ports:
+      - "9876:9876"
+    healthcheck:
+      test: ["CMD-SHELL", "ps -ef | grep -q namesrv"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    networks: [infra]
+
+  rmq-broker:
+    image: apache/rocketmq:5.5.0
+    container_name: java-admin-rmq-broker
+    restart: unless-stopped
+    command: broker -n rmq-namesrv:9876 -c /home/rocketmq/broker.conf
+    environment:
+      # 内存：runbroker.sh 默认 2g 堆（Docker Desktop VM 可能不够）→ 用官方支持的 HEAP_OPTS 变量压小
+      HEAP_OPTS: -Xms512m -Xmx768m -Xmn256m -XX:MaxDirectMemorySize=256m
+      JAVA_OPT_EXT: -Xms512m -Xmx768m
+      TZ: Asia/Shanghai
+    ports:
+      - "10911:10911"   # remoting（生产者/消费者直连）
+      - "10909:10909"   # fastjson-http（管理）
+    volumes:
+      - ./docker/rocketmq/broker.conf:/home/rocketmq/broker.conf:ro
+      # ⚠️ store 卷权限：容器以 rocketmq(uid 3000) 运行，绑定挂载目录需可写（777 教学级；
+      #    正式环境用 k8s fsGroup / initContainer chown）
+      - ./docker/rocketmq/store:/home/rocketmq/store
+    depends_on:
+      rmq-namesrv:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "ps -ef | grep -q mqbroker"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    networks: [infra]
+
+  # ---------------- MinIO（对象存储，M6 文件上传） ----------------
+  # ⚠️ 已知阻塞（2026-10-12 实测）：quay.io 当前网络不可达；docker.io/minio/minio
+  #    官方已停更（仓库不存在）；registry.min.io 亦不可达。M6 前恢复，届时确认可用源与 pin tag：
+  #    推荐依次尝试 quay.io/minio/minio:latest → registry.min.io/minio/minio → 国内镜像站
+  # minio:
+  #   image: quay.io/minio/minio:RELEASE.2025-10-15T17-29-55Z
+  #   container_name: java-admin-minio
+  #   restart: unless-stopped
+  #   command: ["server", "/data", "--console-address", ":9001"]
+  #   environment:
+  #     MINIO_ROOT_USER: minioadmin
+  #     MINIO_ROOT_PASSWORD: minioadmin123
+  #     TZ: Asia/Shanghai
+  #   ports:
+  #     - "9000:9000"    # S3 API
+  #     - "9001:9001"    # 控制台
+  #   volumes:
+  #     - minio-data:/data
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+  #     interval: 10s
+  #     timeout: 3s
+  #     retries: 5
+  #   networks: [infra]
+
+# ============================================================
+# M5 追加：业务服务 6 个 + frontend(nginx) => docker-compose.app.yml
+# ============================================================

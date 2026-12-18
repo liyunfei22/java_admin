@@ -1,0 +1,13 @@
+# 公共配置（所有服务共享，M3 起由 Nacos 管理）
+# 配置优先级：ms-xxx.yaml > common.yaml > 本地 application.yml（spring.config.import 顺序）
+spring:
+  data:
+    redis:
+      # 本机 6379 被 java-pro 占用 → compose 错开 6380；业务容器化后改为服务名 redis
+      host: localhost
+      port: 6380
+
+javaadmin:
+  demo:
+    # 热更新演示值：修改后 auth 的 /auth/demo-config 立即变化（无需重启）
+    note: 这是 Nacos 公共配置初始值（M3 演示）

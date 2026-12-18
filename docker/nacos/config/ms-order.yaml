@@ -1,0 +1,4 @@
+# ms-order 专属配置（Nacos）：dataSource 暂留本地，此处预留配置项
+javaadmin:
+  demo:
+    node: ms-order

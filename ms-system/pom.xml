@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.javaadmin</groupId>
+        <artifactId>java-admin</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>ms-system</artifactId>
+    <name>ms-system</name>
+    <description>系统服务：RBAC 五表管理/字典/操作日志/动态菜单/内部用户接口 /rpc/user（sys_db）</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.javaadmin</groupId>
+            <artifactId>ms-common-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.javaadmin</groupId>
+            <artifactId>ms-common-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.javaadmin</groupId>
+            <artifactId>ms-common-security</artifactId>
+        </dependency>
+        <!-- Servlet 安全链（common-security 已 optional 化，服务按需自持） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.javaadmin</groupId>
+            <artifactId>ms-common-mybatis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.javaadmin</groupId>
+            <artifactId>ms-api</artifactId>
+        </dependency>
+        <!-- Flyway：库结构迁移（必须带 flyway-mysql 方言模块，Boot BOM 管理版本） -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+        <!-- API 文档：裸 springdoc 2.9.1（Knife4j 4.5.0 与 springdoc 2.9.x 不兼容——
+             getGroupConfigs() 返回类型 List→Set 导致 NoSuchMethodError，2026-10-14 实测；架构预备案执行） -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+        <!-- 登录验证码：M2 在 system 实现时用过，M3 迁至 auth 服务（此处移除） -->
+        <!-- 服务注册与配置（Nacos）：注册中心解决「服务在哪」，配置中心解决「配置在哪」 -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
+        </dependency>
+        <!-- DTO/VO 转换（编译器生成实现，类型不安全问题在编译期报错） -->
+        <dependency>
+            <groupId>org.mapstruct</groupId>
+            <artifactId>mapstruct</artifactId>
+        </dependency>
+        <!-- 链路追踪（micrometer 自动配置依赖 actuator） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
